@@ -1,13 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Monopoly Odisha</string>
-    <string name="music">Music</string>
     <string name="try_again">Try again</string>
-    <string name="return_to_title">Return to title</string>
-    <string name="connecting">Connecting to your table…</string>
-    <string name="table_failed">Couldn’t load the table.</string>
-    <plurals name="player_count">
-        <item quantity="one">%d player</item>
-        <item quantity="other">%d players</item>
-    </plurals>
+    <string name="share_invite">Share table invite</string>
+    <string name="loading_game">Loading Monopoly Odisha…</string>
+    <string name="load_failed">Couldn’t load the game. Check your connection and try again.</string>
 </resources>
