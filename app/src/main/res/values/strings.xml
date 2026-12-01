@@ -3,6 +3,6 @@
     <string name="app_name">Monopoly Odisha</string>
     <string name="try_again">Try again</string>
     <string name="share_invite">Share table invite</string>
-    <string name="loading_game">Loading Monopoly Odisha…</string>
+    <string name="loading_game">Loading game…</string>
     <string name="load_failed">Couldn’t load the game. Check your connection and try again.</string>
 </resources>

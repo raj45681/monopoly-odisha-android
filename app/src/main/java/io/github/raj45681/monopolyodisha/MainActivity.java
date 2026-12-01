@@ -5,12 +5,12 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.net.Uri;
 import android.net.http.SslError;
 import android.os.Build;
 import android.os.Bundle;
-import android.view.Gravity;
 import android.view.View;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.SslErrorHandler;
@@ -20,12 +20,7 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.widget.Button;
 import android.widget.FrameLayout;
-import android.widget.ImageView;
-import android.widget.LinearLayout;
-import android.widget.ProgressBar;
-import android.widget.TextView;
 
 import androidx.activity.ComponentActivity;
 import androidx.activity.OnBackPressedCallback;
@@ -53,10 +48,8 @@ public final class MainActivity extends ComponentActivity {
     private static final int DARK_INK = 0xfff5f5f5;
 
     private FrameLayout root;
-    private LinearLayout splash;
-    private ProgressBar spinner;
-    private TextView status;
-    private Button retry;
+    private LaunchScreen splash;
+    private SharedPreferences appearance;
     private WebView browser;
     private String location = HOME_PAGE;
     private String migration;
@@ -68,6 +61,7 @@ public final class MainActivity extends ComponentActivity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        appearance = getPreferences(Context.MODE_PRIVATE);
         migration = LegacySettings.script(getSharedPreferences("game", Context.MODE_PRIVATE).getAll());
         if (state != null) {
             String restored = state.getString("location", HOME_PAGE);
@@ -91,9 +85,10 @@ public final class MainActivity extends ComponentActivity {
             view.setPadding(chrome.left, chrome.top, chrome.right, Math.max(chrome.bottom, keyboard));
             return insets;
         });
-        addSplash();
+        splash = new LaunchScreen(this, this::load);
+        root.addView(splash, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
-        applyTheme("light");
+        applyTheme(appearance.getString("theme", "light"));
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
@@ -110,45 +105,12 @@ public final class MainActivity extends ComponentActivity {
         load();
     }
 
-    private void addSplash() {
-        splash = new LinearLayout(this);
-        splash.setGravity(Gravity.CENTER);
-        splash.setOrientation(LinearLayout.VERTICAL);
-        splash.setPadding(dp(24), dp(24), dp(24), dp(24));
-
-        ImageView mark = new ImageView(this);
-        mark.setImageResource(R.drawable.game_icon);
-        mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        splash.addView(mark, new LinearLayout.LayoutParams(dp(91), dp(91)));
-
-        status = new TextView(this);
-        status.setTextSize(19);
-        status.setGravity(Gravity.CENTER);
-        status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        LinearLayout.LayoutParams textSize = new LinearLayout.LayoutParams(-1, -2);
-        textSize.topMargin = dp(15);
-        textSize.bottomMargin = dp(16);
-        splash.addView(status, textSize);
-
-        spinner = new ProgressBar(this);
-        splash.addView(spinner, new LinearLayout.LayoutParams(dp(28), dp(28)));
-        retry = new Button(this);
-        retry.setAllCaps(false);
-        retry.setText(R.string.try_again);
-        retry.setOnClickListener(view -> load());
-        splash.addView(retry);
-        root.addView(splash, new FrameLayout.LayoutParams(-1, -1));
-    }
-
     @SuppressLint("SetJavaScriptEnabled")
     private void load() {
         disposeBrowser();
         failed = false;
         loaded = false;
-        splash.setVisibility(View.VISIBLE);
-        status.setText(R.string.loading_game);
-        spinner.setVisibility(View.VISIBLE);
-        retry.setVisibility(View.GONE);
+        splash.showLoading();
 
         browser = new WebView(this);
         browser.setVisibility(View.INVISIBLE);
@@ -238,10 +200,16 @@ public final class MainActivity extends ComponentActivity {
             if ("\"amoled\"".equals(result)) applyTheme("amoled");
             else if ("\"dark\"".equals(result)) applyTheme("dark");
             else applyTheme("light");
-            loaded = true;
-            view.setVisibility(View.VISIBLE);
-            splash.setVisibility(View.GONE);
-            syncVisibility();
+            view.postVisualStateCallback(0, new WebView.VisualStateCallback() {
+                @Override
+                public void onComplete(long requestId) {
+                    if (view != browser || failed) return;
+                    loaded = true;
+                    view.setVisibility(View.VISIBLE);
+                    splash.dismiss();
+                    syncVisibility();
+                }
+            });
         });
     }
 
@@ -294,8 +262,10 @@ public final class MainActivity extends ComponentActivity {
             default -> LIGHT;
         };
         root.setBackgroundColor(background);
-        splash.setBackgroundColor(background);
-        status.setTextColor(background == LIGHT ? LIGHT_INK : DARK_INK);
+        splash.setPalette(background, background == LIGHT ? LIGHT_INK : DARK_INK, background == LIGHT);
+        if (!theme.equals(appearance.getString("theme", "light"))) {
+            appearance.edit().putString("theme", theme).apply();
+        }
         if (browser != null) browser.setBackgroundColor(background);
         var controller = WindowCompat.getInsetsController(getWindow(), root);
         controller.setAppearanceLightStatusBars(background == LIGHT);
@@ -306,10 +276,7 @@ public final class MainActivity extends ComponentActivity {
         failed = true;
         loaded = false;
         if (browser != null) browser.setVisibility(View.INVISIBLE);
-        status.setText(R.string.load_failed);
-        retry.setVisibility(View.VISIBLE);
-        spinner.setVisibility(View.GONE);
-        splash.setVisibility(View.VISIBLE);
+        splash.showFailure();
     }
 
     private void syncVisibility() {
@@ -353,7 +320,4 @@ public final class MainActivity extends ComponentActivity {
         browser = null;
     }
 
-    private int dp(int number) {
-        return Math.round(number * getResources().getDisplayMetrics().density);
-    }
 }
