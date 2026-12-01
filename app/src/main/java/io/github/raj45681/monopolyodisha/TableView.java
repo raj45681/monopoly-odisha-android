@@ -5,6 +5,7 @@ import android.content.Context;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.net.http.SslError;
+import android.util.Base64;
 import android.view.Gravity;
 import android.view.View;
 import android.webkit.RenderProcessGoneDetail;
@@ -29,7 +30,9 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
@@ -261,15 +264,24 @@ final class TableView extends FrameLayout {
         }
     }
 
+    @SuppressLint("ResourceType") // openRawResource also accepts file-backed drawables.
     private String readAdaptation() {
         try (BufferedReader file = new BufferedReader(new InputStreamReader(
-                getContext().getAssets().open("table.js"), StandardCharsets.UTF_8))) {
+                getContext().getAssets().open("table.js"), StandardCharsets.UTF_8));
+             InputStream drawing = getResources().openRawResource(R.drawable.landmark_doodles);
+             ByteArrayOutputStream bytes = new ByteArrayOutputStream()) {
             StringBuilder script = new StringBuilder();
             String line;
             while ((line = file.readLine()) != null) {
                 script.append(line).append('\n');
             }
-            return script.toString();
+            byte[] buffer = new byte[8192];
+            int count;
+            while ((count = drawing.read(buffer)) != -1) {
+                bytes.write(buffer, 0, count);
+            }
+            String doodles = "data:image/webp;base64," + Base64.encodeToString(bytes.toByteArray(), Base64.NO_WRAP);
+            return script.toString().replace("LANDMARK_DOODLES_URL", doodles);
         } catch (IOException exception) {
             throw new IllegalStateException("Missing table adaptation", exception);
         }

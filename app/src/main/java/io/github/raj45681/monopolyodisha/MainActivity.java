@@ -10,7 +10,9 @@ import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.os.Build;
 import android.os.Bundle;
@@ -47,8 +49,9 @@ import java.util.concurrent.Executors;
 public final class MainActivity extends ComponentActivity implements TableView.Listener {
     private static final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT;
     private static final int WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
-    private static final Typeface DISPLAY = Typeface.create("serif", Typeface.NORMAL);
+    private static final Typeface DISPLAY = Typeface.create("serif", Typeface.BOLD);
     private static final Typeface MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+    private static final Typeface WORDMARK = Typeface.create("sans-serif-condensed", Typeface.BOLD);
     private static final int[] PORTRAITS = {
             R.drawable.avatar_0, R.drawable.avatar_1, R.drawable.avatar_2, R.drawable.avatar_3,
             R.drawable.avatar_4, R.drawable.avatar_5, R.drawable.avatar_6, R.drawable.avatar_7,
@@ -87,7 +90,7 @@ public final class MainActivity extends ComponentActivity implements TableView.L
         rooms = new RoomClient(this);
         preferences = rooms.preferences();
         music = new GameMusic(this);
-        dark = preferences.getBoolean("dark", true);
+        dark = preferences.getBoolean("dark", false);
         musicOn = preferences.getBoolean("music", false);
         palette = new Palette(dark);
         RoomClient.Profile profile = rooms.profile();
@@ -213,54 +216,36 @@ public final class MainActivity extends ComponentActivity implements TableView.L
         clearForm();
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(palette.background);
-        addArtwork(root, MATCH, false);
-
-        FrameLayout shade = new FrameLayout(this);
-        shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                dark ? new int[]{0x1d121a26, 0x00121a26, 0x22121a26, 0xd9121a26, Palette.NIGHT}
-                        : new int[]{0x23121a26, 0x00121a26, 0x05f5efe3, 0xdef5efe3, 0xfff5efe3}));
-        root.addView(shade, new FrameLayout.LayoutParams(MATCH, MATCH));
+        addLandmarkArt(root, .32f);
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         scroll.setVerticalScrollBarEnabled(false);
         CenteredColumn content = new CenteredColumn(432);
-        content.setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        content.setPadding(dp(34), dp(220), dp(34), dp(27));
+        content.setGravity(Gravity.CENTER_HORIZONTAL);
+        content.setPadding(dp(27), dp(24), dp(27), dp(21));
         scroll.addView(content, new FrameLayout.LayoutParams(MATCH, WRAP, Gravity.CENTER_HORIZONTAL));
         root.addView(scroll, new FrameLayout.LayoutParams(MATCH, MATCH));
 
-        TextView monopoly = text("MONOPOLY", 15, dark ? Palette.GOLD : palette.accent, MEDIUM);
-        monopoly.setLetterSpacing(.27f);
+        TextView monopoly = text("MONOPOLY", 34, palette.text, WORDMARK);
+        monopoly.setLetterSpacing(.12f);
         monopoly.setGravity(Gravity.CENTER);
         monopoly.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         content.addView(monopoly);
 
-        TextView odisha = text("Odisha", 68, palette.text, DISPLAY);
+        TextView odisha = text("Odisha", 75, palette.wordmark, DISPLAY);
         odisha.setGravity(Gravity.CENTER);
         odisha.setContentDescription(getString(R.string.app_name));
         ViewCompat.setAccessibilityHeading(odisha, true);
-        odisha.setLetterSpacing(-.045f);
+        odisha.setLetterSpacing(-.07f);
+        odisha.setShadowLayer(dp(1), dp(2), dp(2), dark ? 0xff15251d : 0xffe3c790);
         content.addView(odisha);
 
-        LinearLayout rule = new LinearLayout(this);
-        rule.setGravity(Gravity.CENTER);
-        rule.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        View line = new View(this);
-        line.setBackgroundColor(dark ? 0xff836f57 : 0xffaf8860);
-        rule.addView(line, new LinearLayout.LayoutParams(dp(28), dp(1)));
-        View diamond = new View(this);
-        diamond.setRotation(45);
-        diamond.setBackgroundColor(dark ? Palette.GOLD : palette.accent);
-        LinearLayout.LayoutParams center = new LinearLayout.LayoutParams(dp(5), dp(5));
-        center.leftMargin = dp(9);
-        center.rightMargin = dp(9);
-        rule.addView(diamond, center);
-        View secondLine = new View(this);
-        secondLine.setBackgroundColor(dark ? 0xff836f57 : 0xffaf8860);
-        rule.addView(secondLine, new LinearLayout.LayoutParams(dp(28), dp(1)));
-        add(content, rule, 12);
-        gap(content, 23);
+        ImageView mascot = mascotArt();
+        LinearLayout.LayoutParams portrait = new LinearLayout.LayoutParams(MATCH, dp(205), 1);
+        portrait.topMargin = dp(4);
+        portrait.bottomMargin = dp(14);
+        content.addView(mascot, portrait);
 
         Button play = button("Start game", true);
         play.setOnClickListener(view -> showPlay());
@@ -276,11 +261,11 @@ public final class MainActivity extends ComponentActivity implements TableView.L
             add(content, resume, 3);
         }
 
-        showRoot(root, scroll, false, !dark);
+        showRoot(root, scroll, !dark, !dark);
         if (animate && Settings.Global.getFloat(getContentResolver(), Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f) {
-            content.setAlpha(0f);
-            content.setTranslationY(dp(9));
-            content.animate().alpha(1f).translationY(0f).setDuration(330).start();
+            mascot.setAlpha(0f);
+            mascot.setTranslationY(dp(12));
+            mascot.animate().alpha(1f).translationY(0f).setDuration(330).start();
         }
     }
 
@@ -302,7 +287,7 @@ public final class MainActivity extends ComponentActivity implements TableView.L
         row.setPadding(dp(16), dp(16), dp(16), dp(16));
         row.setMinimumHeight(dp(92));
         row.setFocusable(true);
-        row.setBackground(touch(palette.surface, palette.border, 21));
+        row.setBackground(tileSurface(palette.surface, palette.buttonEdge, 15));
         row.setAccessibilityDelegate(new View.AccessibilityDelegate() {
             @Override
             public void onInitializeAccessibilityNodeInfo(View host, android.view.accessibility.AccessibilityNodeInfo info) {
@@ -314,7 +299,7 @@ public final class MainActivity extends ComponentActivity implements TableView.L
         row.setOnClickListener(view -> action.run());
 
         GameGlyph glyph = new GameGlyph(this, create ? GameGlyph.DICE : GameGlyph.INVITE, palette.accent);
-        glyph.setBackground(shape(palette.selected, Color.TRANSPARENT, 14));
+        glyph.setBackground(shape(palette.selected, palette.border, 12));
         row.addView(glyph, new LinearLayout.LayoutParams(dp(48), dp(48)));
         LinearLayout words = new LinearLayout(this);
         words.setOrientation(LinearLayout.VERTICAL);
@@ -794,18 +779,22 @@ public final class MainActivity extends ComponentActivity implements TableView.L
         });
     }
 
-    private void addArtwork(FrameLayout root, int height, boolean banner) {
-        ImageView image = new ImageView(this);
-        image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        image.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        image.setImageResource(R.drawable.intro_scene);
-        root.addView(image, new FrameLayout.LayoutParams(MATCH, height));
-        if (banner) {
-            View overlay = new View(this);
-            overlay.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                    new int[]{0x66121a26, 0x41121a26, palette.background}));
-            root.addView(overlay, new FrameLayout.LayoutParams(MATCH, height));
-        }
+    private void addLandmarkArt(FrameLayout root, float opacity) {
+        ImageView art = new ImageView(this);
+        art.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        art.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        art.setImageResource(R.drawable.landmark_doodles);
+        art.setColorFilter(palette.doodleInk);
+        art.setAlpha(opacity);
+        root.addView(art, new FrameLayout.LayoutParams(MATCH, MATCH));
+    }
+
+    private ImageView mascotArt() {
+        ImageView mascot = new ImageView(this);
+        mascot.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        mascot.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        mascot.setImageResource(R.drawable.tycoon_mascot);
+        return mascot;
     }
 
     private TextView text(String title, int size, int color, Typeface typeface) {
@@ -830,13 +819,13 @@ public final class MainActivity extends ComponentActivity implements TableView.L
         button.setText(title);
         button.setTextSize(16);
         button.setTypeface(MEDIUM);
-        button.setTextColor(prominent ? Palette.INK : palette.text);
+        button.setTextColor(prominent ? Palette.CREAM : palette.text);
         button.setMinHeight(dp(54));
         button.setMinimumHeight(dp(54));
         button.setStateListAnimator(null);
-        button.setPadding(dp(15), dp(9), dp(15), dp(9));
-        button.setBackground(touch(prominent ? Palette.GOLD : palette.surface,
-                prominent ? 0xffd6a365 : palette.border, 16));
+        button.setPadding(dp(15), dp(8), dp(15), dp(12));
+        button.setBackground(tileSurface(prominent ? Palette.RUST : palette.surface,
+                prominent ? 0xff612d1e : palette.buttonEdge, 14));
         return button;
     }
 
@@ -876,8 +865,17 @@ public final class MainActivity extends ComponentActivity implements TableView.L
     }
 
     private RippleDrawable touch(int fill, int outline, int radius) {
-        return new RippleDrawable(ColorStateList.valueOf(dark ? 0x35ebbd78 : 0x3179511a),
+        return new RippleDrawable(ColorStateList.valueOf(dark ? 0x33fff4d8 : 0x3028593f),
                 shape(fill, outline, radius), shape(Color.WHITE, Color.TRANSPARENT, radius));
+    }
+
+    private RippleDrawable tileSurface(int fill, int edge, int radius) {
+        LayerDrawable layers = new LayerDrawable(new Drawable[]{
+                shape(edge, edge, radius),
+                shape(fill, edge, radius)
+        });
+        layers.setLayerInset(1, 0, 0, 0, dp(4));
+        return new RippleDrawable(ColorStateList.valueOf(0x38fff4d8), layers, null);
     }
 
     private void add(LinearLayout parent, View child, int topMargin) {
@@ -914,12 +912,10 @@ public final class MainActivity extends ComponentActivity implements TableView.L
         final FrameLayout root = new FrameLayout(MainActivity.this);
         final ScrollView scroll = new ScrollView(MainActivity.this);
         final CenteredColumn content = new CenteredColumn(540);
-        final boolean illustrated;
 
         ScreenLayout(String title, boolean illustrated) {
-            this.illustrated = illustrated;
             root.setBackgroundColor(palette.background);
-            if (illustrated) addArtwork(root, dp(285), true);
+            addLandmarkArt(root, illustrated ? .26f : .12f);
             root.addView(scroll, new FrameLayout.LayoutParams(MATCH, MATCH));
             scroll.setFillViewport(true);
             scroll.setVerticalScrollBarEnabled(false);
@@ -927,16 +923,18 @@ public final class MainActivity extends ComponentActivity implements TableView.L
             content.setPadding(dp(21), dp(11), dp(21), dp(26));
             scroll.addView(content, new FrameLayout.LayoutParams(MATCH, WRAP, Gravity.CENTER_HORIZONTAL));
 
-            GameGlyph previous = new GameGlyph(MainActivity.this, GameGlyph.BACK,
-                    illustrated ? Palette.GOLD : palette.accent);
+            GameGlyph previous = new GameGlyph(MainActivity.this, GameGlyph.BACK, palette.accent);
             previous.setFocusable(true);
             previous.setContentDescription("Back");
-            previous.setBackground(touch(illustrated ? 0xe8121a26 : palette.surface,
-                    illustrated ? 0xff927957 : palette.border, 16));
+            previous.setBackground(tileSurface(palette.surface, palette.buttonEdge, 13));
             previous.setOnClickListener(view -> back());
             content.addView(previous, new LinearLayout.LayoutParams(dp(48), dp(48)));
-            if (illustrated) gap(content, 174);
-            else gap(content, 20);
+            if (illustrated) {
+                content.addView(mascotArt(), new LinearLayout.LayoutParams(MATCH, dp(161)));
+                gap(content, 10);
+            } else {
+                gap(content, 20);
+            }
             TextView caption = text(title, 36, palette.text, DISPLAY);
             caption.setLetterSpacing(-.035f);
             ViewCompat.setAccessibilityHeading(caption, true);
@@ -945,7 +943,7 @@ public final class MainActivity extends ComponentActivity implements TableView.L
         }
 
         void show() {
-            showRoot(root, scroll, !dark && !illustrated, !dark);
+            showRoot(root, scroll, !dark, !dark);
             content.requestFocus();
         }
     }
