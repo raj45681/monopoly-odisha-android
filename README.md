@@ -8,7 +8,7 @@ The Android app supplies the launch splash, system navigation, and clipboard and
 
 Open the app and choose **Start game**, then **Join room** or **Create room**. Both platforms can use the same room code or invitation link. Tables support 2–8 players and take at least two connected players to start.
 
-Use **Settings** to choose Light or Dark mode and toggle the soundtrack. Use **Return to title** from the game menu to pause your connection and **Resume last room** to return to your seat. The game connects to the live room service when it opens.
+Use **Settings** to choose white Light mode, charcoal Dark mode, or true-black AMOLED and toggle the soundtrack. Use **Return to title** from the game menu to pause your connection and **Resume last room** to return to your seat. The game connects to the live room service when it opens.
 
 ## Build
 

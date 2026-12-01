@@ -46,10 +46,11 @@ public final class MainActivity extends ComponentActivity {
     private static final String HOST = Uri.parse(ORIGIN).getHost();
     private static final Set<String> GAME_ORIGINS = Collections.singleton(ORIGIN);
     private static final String PLATFORM = "MonopolyOdishaPlatform";
-    private static final int LIGHT = 0xfff8ebcf;
-    private static final int DARK = 0xff172e27;
-    private static final int LIGHT_INK = 0xff182f25;
-    private static final int DARK_INK = 0xfffff4d8;
+    private static final int LIGHT = 0xffffffff;
+    private static final int DARK = 0xff1c1c1c;
+    private static final int AMOLED = 0xff000000;
+    private static final int LIGHT_INK = 0xff202020;
+    private static final int DARK_INK = 0xfff5f5f5;
 
     private FrameLayout root;
     private LinearLayout splash;
@@ -92,7 +93,7 @@ public final class MainActivity extends ComponentActivity {
         });
         addSplash();
         setContentView(root);
-        setDark(false);
+        applyTheme("light");
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
@@ -232,9 +233,11 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void revealPage(WebView view) {
-        view.evaluateJavascript("document.documentElement.dataset.theme === 'dark'", result -> {
+        view.evaluateJavascript("document.documentElement.dataset.theme", result -> {
             if (view != browser || failed) return;
-            setDark("true".equals(result));
+            if ("\"amoled\"".equals(result)) applyTheme("amoled");
+            else if ("\"dark\"".equals(result)) applyTheme("dark");
+            else applyTheme("light");
             loaded = true;
             view.setVisibility(View.VISIBLE);
             splash.setVisibility(View.GONE);
@@ -257,18 +260,18 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void platformAction(String message) {
-        if ("theme:light".equals(message) || "theme:dark".equals(message)) {
-            setDark("theme:dark".equals(message));
-            return;
-        }
-        if (message == null || !hasGamePage()) return;
+        if (message == null) return;
         int separator = message.indexOf(':');
         if (separator < 0) return;
         String action = message.substring(0, separator);
-        String code = message.substring(separator + 1);
-        if (!LegacySettings.isRoomCode(code)) return;
+        String value = message.substring(separator + 1);
+        if ("theme".equals(action)) {
+            if ("light".equals(value) || "dark".equals(value) || "amoled".equals(value)) applyTheme(value);
+            return;
+        }
+        if (!hasGamePage() || !LegacySettings.isRoomCode(value)) return;
 
-        String invite = HOME_PAGE + "?room=" + code.substring(0, 5) + "-" + code.substring(5);
+        String invite = HOME_PAGE + "?room=" + value.substring(0, 5) + "-" + value.substring(5);
         if ("copy".equals(action)) {
             getSystemService(ClipboardManager.class).setPrimaryClip(
                     ClipData.newPlainText(getString(R.string.app_name), invite));
@@ -278,15 +281,19 @@ public final class MainActivity extends ComponentActivity {
         }
     }
 
-    private void setDark(boolean dark) {
-        int background = dark ? DARK : LIGHT;
+    private void applyTheme(String theme) {
+        int background = switch (theme) {
+            case "dark" -> DARK;
+            case "amoled" -> AMOLED;
+            default -> LIGHT;
+        };
         root.setBackgroundColor(background);
         splash.setBackgroundColor(background);
-        status.setTextColor(dark ? DARK_INK : LIGHT_INK);
+        status.setTextColor(background == LIGHT ? LIGHT_INK : DARK_INK);
         if (browser != null) browser.setBackgroundColor(background);
         var controller = WindowCompat.getInsetsController(getWindow(), root);
-        controller.setAppearanceLightStatusBars(!dark);
-        controller.setAppearanceLightNavigationBars(!dark);
+        controller.setAppearanceLightStatusBars(background == LIGHT);
+        controller.setAppearanceLightNavigationBars(background == LIGHT);
     }
 
     private void showFailure() {
