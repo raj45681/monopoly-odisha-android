@@ -8,7 +8,7 @@ import java.util.regex.Pattern;
 
 final class LegacySettings {
     private static final String PREFIX = "borough-club.";
-    private static final Pattern ROOM_CODE = Pattern.compile("[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{10}");
+    private static final Pattern ROOM_CODE = Pattern.compile("[0-9]{6}|[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{10}");
     private static final Pattern TOKEN = Pattern.compile("[a-f0-9]{64}");
 
     static boolean isRoomCode(Object value) {

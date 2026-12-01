@@ -233,7 +233,7 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void revealPage(WebView view) {
-        view.evaluateJavascript("document.documentElement.dataset.theme", result -> {
+        view.evaluateJavascript("window.monopolyOdishaSixDigitInvites = true; document.documentElement.dataset.theme", result -> {
             if (view != browser || failed) return;
             if ("\"amoled\"".equals(result)) applyTheme("amoled");
             else if ("\"dark\"".equals(result)) applyTheme("dark");
@@ -254,6 +254,12 @@ public final class MainActivity extends ComponentActivity {
         return isGameOrigin(uri) && "/".equals(uri.getPath());
     }
 
+    static String inviteUrl(String code) {
+        if (!LegacySettings.isRoomCode(code)) return null;
+        String formatted = code.length() == 10 ? code.substring(0, 5) + "-" + code.substring(5) : code;
+        return HOME_PAGE + "?room=" + formatted;
+    }
+
     private boolean hasGamePage() {
         return loaded && !failed && browser != null && browser.getUrl() != null
                 && allowsGamePage(Uri.parse(browser.getUrl()));
@@ -269,9 +275,9 @@ public final class MainActivity extends ComponentActivity {
             if ("light".equals(value) || "dark".equals(value) || "amoled".equals(value)) applyTheme(value);
             return;
         }
-        if (!hasGamePage() || !LegacySettings.isRoomCode(value)) return;
-
-        String invite = HOME_PAGE + "?room=" + value.substring(0, 5) + "-" + value.substring(5);
+        if (!hasGamePage()) return;
+        String invite = inviteUrl(value);
+        if (invite == null) return;
         if ("copy".equals(action)) {
             getSystemService(ClipboardManager.class).setPrimaryClip(
                     ClipData.newPlainText(getString(R.string.app_name), invite));

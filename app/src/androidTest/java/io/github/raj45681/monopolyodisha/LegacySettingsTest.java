@@ -2,6 +2,7 @@ package io.github.raj45681.monopolyodisha;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.net.Uri;
@@ -58,5 +59,17 @@ public final class LegacySettingsTest {
         assertFalse(MainActivity.isGameOrigin(Uri.parse(origin + ":8443/")));
         assertFalse(MainActivity.isGameOrigin(Uri.parse("https://elsewhere.example/")));
         assertFalse(MainActivity.isGameOrigin(Uri.parse(origin.replace("https://", "https://guest@") + "/")));
+    }
+
+    @Test
+    public void sharesSixDigitCodesAndKeepsTheOldInviteFormat() throws Exception {
+        String code = "004217";
+        String prefix = MainActivity.ORIGIN + "/?room=";
+        assertEquals(prefix + code, MainActivity.inviteUrl(code));
+        assertEquals(prefix + "23456-789AB", MainActivity.inviteUrl(CODE));
+        assertNull(MainActivity.inviteUrl("04217"));
+        assertNull(MainActivity.inviteUrl("abc123"));
+        JSONObject storage = LegacySettings.storageValues(Map.of("room", code, "seat." + code, TOKEN));
+        assertEquals(JSONObject.quote(code), storage.getString("borough-club.lastRoom"));
     }
 }
