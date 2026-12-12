@@ -10,6 +10,8 @@ Open the app and choose **Start game**, then **Join room** or **Create room**. S
 
 Use **Settings** to choose white Light mode, charcoal Dark mode, or true-black AMOLED and toggle the soundtrack. Use **Return to title** from the game menu to pause your connection and **Resume last room** to return to your seat. The game connects to the live room service when it opens.
 
+The voice preview adds **Voice** to the lobby and match. Choose **Join voice** to listen, then turn on the microphone when you want to talk. Android asks for microphone permission when you first turn it on. The speaker switch controls what you hear, and switching away from the app ends the call.
+
 ## Build
 
 Use JDK 17 and install Android SDK Platform 36. The app supports Android 8.0 and up.

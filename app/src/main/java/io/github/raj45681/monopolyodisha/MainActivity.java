@@ -1,5 +1,6 @@
 package io.github.raj45681.monopolyodisha;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -7,13 +8,16 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.net.http.SslError;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
+import android.webkit.PermissionRequest;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.SslErrorHandler;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -24,6 +28,8 @@ import android.widget.FrameLayout;
 
 import androidx.activity.ComponentActivity;
 import androidx.activity.OnBackPressedCallback;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
@@ -57,10 +63,22 @@ public final class MainActivity extends ComponentActivity {
     private boolean failed;
     private boolean fallbackMigration;
     private boolean foreground;
+    private PermissionRequest pendingMic;
+    private ActivityResultLauncher<String> requestMic;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        requestMic = registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
+            PermissionRequest request = pendingMic;
+            pendingMic = null;
+            if (request == null) return;
+            if (granted && hasGamePage() && isGameOrigin(request.getOrigin())) {
+                request.grant(new String[] {PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+            } else {
+                request.deny();
+            }
+        });
         appearance = getPreferences(Context.MODE_PRIVATE);
         migration = LegacySettings.script(getSharedPreferences("game", Context.MODE_PRIVATE).getAll());
         if (state != null) {
@@ -121,6 +139,30 @@ public final class MainActivity extends ComponentActivity {
         settings.setAllowContentAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         settings.setMediaPlaybackRequiresUserGesture(true);
+        WebView gameView = browser;
+        browser.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onPermissionRequest(PermissionRequest request) {
+                String[] resources = request.getResources();
+                if (gameView != browser || !foreground || !hasGamePage() || !isGameOrigin(request.getOrigin())
+                        || resources.length != 1 || !PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resources[0])
+                        || pendingMic != null) {
+                    request.deny();
+                    return;
+                }
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                    request.grant(new String[] {PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+                } else {
+                    pendingMic = request;
+                    requestMic.launch(Manifest.permission.RECORD_AUDIO);
+                }
+            }
+
+            @Override
+            public void onPermissionRequestCanceled(PermissionRequest request) {
+                if (pendingMic == request) pendingMic = null;
+            }
+        });
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
             WebViewCompat.addWebMessageListener(browser, PLATFORM, GAME_ORIGINS,
                     (view, message, origin, mainFrame, reply) -> {
@@ -195,7 +237,7 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void revealPage(WebView view) {
-        view.evaluateJavascript("window.monopolyOdishaSixDigitInvites = true; document.documentElement.dataset.theme", result -> {
+        view.evaluateJavascript("window.monopolyOdishaSixDigitInvites = true; window.monopolyOdishaVoiceCapture = true; document.documentElement.dataset.theme", result -> {
             if (view != browser || failed) return;
             if ("\"amoled\"".equals(result)) applyTheme("amoled");
             else if ("\"dark\"".equals(result)) applyTheme("dark");
@@ -302,6 +344,12 @@ public final class MainActivity extends ComponentActivity {
     }
 
     @Override
+    protected void onStop() {
+        if (hasGamePage()) browser.evaluateJavascript("window.monopolyOdishaStopVoice?.()", null);
+        super.onStop();
+    }
+
+    @Override
     protected void onSaveInstanceState(Bundle state) {
         state.putString("location", location);
         super.onSaveInstanceState(state);
@@ -315,6 +363,10 @@ public final class MainActivity extends ComponentActivity {
 
     private void disposeBrowser() {
         if (browser == null) return;
+        if (pendingMic != null) {
+            pendingMic.deny();
+            pendingMic = null;
+        }
         root.removeView(browser);
         browser.destroy();
         browser = null;
